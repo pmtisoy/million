@@ -12,6 +12,10 @@ The five sample lots, their locations, features, verification badges, checks, an
 
 This is a frontend concept, not the production Next.js/TypeScript/Tailwind/Supabase application described in the specifications. It does not implement accounts, owner submissions, reviews, approval, publishing, lead collection, storage, or access control. Before handling real data, implement those systems and verify privacy, owner consent, access controls, publishing rules, and legal review. Do not insert private owner or property details into this static site.
 
+## Owner intake preview
+
+Use **List your land** to open `create-listing.html`. Complete the form with sample details and continue to `get-verified.html` to preview the document checklist. The form does not transmit or save inputs, upload files, record consent, create a listing, or perform verification. A complete privacy notice and a secure backend are needed before accepting real submissions.
+
 ## Suggested next steps
 
 1. Validate the concept and name with owners and partners.
