@@ -37,3 +37,8 @@ footer,.breadcrumb,.showcase-meta,.showcase-size span,.aside-card small{color:#5
 :focus-visible{outline:3px solid #b66f00;outline-offset:4px}
 .button.primary{background:var(--amber);color:var(--charcoal)}
 .button.primary:hover{background:#ffc453;color:#27272a}
+
+/* Landing-page background supplied for the story frame. */
+.hero-art{background-image:url("photos/befafter2.jpeg");background-position:0% center;animation:story-pan 20s ease-in-out infinite alternate}
+@keyframes story-pan{from{background-position:0% center}to{background-position:100% center}}
+@media(prefers-reduced-motion:reduce){.hero-art{animation:none;background-position:center}}
