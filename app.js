@@ -1,33 +1,39 @@
-const listings = [
-  {code:'DEMO-001',title:'A quiet place to welcome people',town:'Santa Fe',size:'1,000–2,000 m²',sizeKey:'small',concept:'Homestay',offer:'Lease',art:'landscape',description:'A sample concept for a small, slow-paced island stay.',facts:['Road access','Power nearby','Lease'],terrain:'Mostly level, based on this fictional example.',road:'Access is shown as available in this example.',water:'Availability and dry-season supply need assessment.',power:'Power is shown as nearby; connection needs assessment.',flood:'Exposure requires further assessment.',limitations:'Access, utilities, permits and site conditions are not established.',conceptReason:'A modest homestay could suit the sample size and proposed lease.',risks:'Seasonality, water supply and permits would need review.',term:'Long-term lease; terms to be discussed.',excluded:'Industrial uses.',published:'2026-12-29',reviewed:'2026-12-20'},
-  {code:'DEMO-002',title:'Room for something to grow',town:'Bantayan',size:'2,000–5,000 m²',sizeKey:'large',concept:'Farm',offer:'Partnership',art:'hills',description:'A sample idea for a productive, community-minded farm.',facts:['Gentle terrain','Open space','Partnership'],terrain:'Gently sloping, for illustration only.',road:'Access requires assessment.',water:'A water source and year-round supply need assessment.',power:'Availability requires assessment.',flood:'Exposure requires further assessment.',limitations:'Soil, access, water and land classification are not established.',conceptReason:'The example’s open space could support a small farm concept.',risks:'Water, soil suitability, labor and permits need review.',term:'Partnership; terms to be discussed.',excluded:'Extractive uses.',published:'2026-12-27',reviewed:'2026-12-28'},
-  {code:'DEMO-003',title:'A slower kind of escape',town:'Madridejos',size:'2,000–5,000 m²',sizeKey:'large',concept:'Retreat',offer:'Lease',art:'grove',description:'A sample setting for a peaceful, nature-led retreat.',facts:['Open space','Nature-led','Lease'],terrain:'Mixed terrain, for illustration only.',road:'Access requires assessment.',water:'Availability and dry-season supply need assessment.',power:'Connection requires assessment.',flood:'Exposure requires further assessment.',limitations:'Access, environmental restrictions and utilities are not established.',conceptReason:'A low-density retreat illustrates one possible use of the space.',risks:'Infrastructure costs, permits and environmental impact need review.',term:'Lease; terms to be discussed.',excluded:'Heavy industrial uses.',published:'2026-12-24',reviewed:'2026-12-22'}
-];
-
 const grid = document.querySelector('#listing-grid');
-const dialog = document.querySelector('#details');
-const controls = ['town','concept','size','offer','capital','sort'].map(id => document.getElementById(id));
-let lastTrigger = null;
+const showcase = document.querySelector('#showcase');
+const badge = '<span class="verified-badge">✓ &nbsp; Verified <span>· demo</span></span>';
+const formatDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
 
-function render(){
-  const [town,concept,size,offer,capital,sort] = controls.map(el => el.value);
-  const filtered = listings.filter(l => (!town || l.town===town) && (!concept || l.concept===concept) && (!size || l.sizeKey===size) && (!offer || l.offer===offer) && (!capital || capital==='unassessed'));
-  filtered.sort((a,b) => b[sort==='reviewed'?'reviewed':'published'].localeCompare(a[sort==='reviewed'?'reviewed':'published']));
-  document.getElementById('results-count').textContent = `${filtered.length} example ${filtered.length===1?'listing':'listings'}`;
-  document.getElementById('empty').hidden = filtered.length > 0;
-  grid.innerHTML = filtered.map(l => `<article class="listing-card"><div class="card-image ${l.art}" style="background-image:url('${l.art}.svg')"><span class="card-tag">✳ &nbsp; FICTIONAL EXAMPLE</span><span class="card-index">${l.code}</span></div><div class="card-body"><div class="card-meta"><span>${l.town.toUpperCase()} · CEBU</span><span>${l.size}</span></div><h3>${l.title}</h3><p class="card-description">${l.description}</p><div class="card-facts">${l.facts.map(f=>`<span>${f}</span>`).join('')}</div><div class="card-bottom"><span>Capital: to be assessed</span><button type="button" data-detail="${l.code}" aria-label="View example: ${l.title}">View lot &nbsp; ↗</button></div></div></article>`).join('');
+if (grid) {
+  const controls = ['province','town','concept','size','offer','sort'].map(id => document.getElementById(id));
+  function render() {
+    const [province,town,concept,size,offer,sort] = controls.map(el => el.value);
+    const filtered = listings.filter(l => (!province || l.province===province) && (!town || l.town===town) && (!concept || l.concept===concept) && (!size || l.sizeKey===size) && (!offer || l.offer===offer));
+    filtered.sort((a,b) => b[sort==='reviewed'?'reviewed':'published'].localeCompare(a[sort==='reviewed'?'reviewed':'published']));
+    document.getElementById('results-count').textContent = `${filtered.length} example ${filtered.length===1?'listing':'listings'}`;
+    document.getElementById('empty').hidden = filtered.length > 0;
+    grid.innerHTML = filtered.map(l => `<article class="listing-card"><a class="card-image card-image-link" href="showcase.html?id=${encodeURIComponent(l.code)}" style="background-image:url('${l.photo}'),url('${l.art}.svg')" aria-label="View ${l.title}"><span class="card-tag">FICTIONAL EXAMPLE</span><span class="card-index">${l.code}</span></a><div class="card-body"><div class="card-meta"><span>${l.town.toUpperCase()}${l.island ? ` · ${l.island.toUpperCase()}` : ""} · ${l.province.toUpperCase()}</span><span>${l.size}</span></div><div class="badge-row">${badge}<span>Sample review · ${formatDate(l.reviewed)}</span></div><h2 class="card-title">${l.title}</h2><p class="card-description">${l.description}</p><div class="card-facts">${l.facts.map(f=>`<span>${f}</span>`).join('')}</div><div class="card-bottom"><span>Capital: to be assessed</span><a href="showcase.html?id=${encodeURIComponent(l.code)}">View lot &nbsp; ↗</a></div></div></article>`).join('');
+  }
+  function clearFilters() { controls.forEach(el => el.selectedIndex=0); render(); }
+  controls.forEach(el=>el.addEventListener('change',render));
+  document.getElementById('clear').addEventListener('click',clearFilters);
+  document.getElementById('empty-clear').addEventListener('click',clearFilters);
+  render();
 }
-function clearFilters(){controls.forEach(el => el.selectedIndex = 0);render()}
-controls.forEach(el => el.addEventListener('change',render));
-document.getElementById('clear').addEventListener('click',clearFilters);
-document.getElementById('empty-clear').addEventListener('click',clearFilters);
-grid.addEventListener('click', e => {
-  const button = e.target.closest('[data-detail]'); if (!button) return;
-  const l = listings.find(item=>item.code===button.dataset.detail); if (!l) return;
-  lastTrigger=button;
-  document.getElementById('detail-content').innerHTML = `<div class="detail-hero ${l.art}"><button class="close-dialog" type="button" aria-label="Close lot details">×</button><span class="card-tag">✳ &nbsp; FICTIONAL EXAMPLE</span></div><div class="detail-content"><span class="detail-badge">${l.code} &nbsp; / &nbsp; ${l.town.toUpperCase()} &nbsp; / &nbsp; ${l.size}</span><h2 id="detail-title">${l.title}</h2><p class="detail-intro">${l.description} This is an illustrative preview, not a real property.</p><div class="detail-grid"><section class="detail-block"><h3>Example review</h3><p>A real listing would show the checks completed and their review date. No checks have been performed for this example.</p></section><section class="detail-block"><h3>Features</h3><ul><li>Terrain: ${l.terrain}</li><li>Road: ${l.road}</li><li>Water: ${l.water}</li><li>Power: ${l.power}</li><li>Flood exposure: ${l.flood}</li></ul></section><section class="detail-block"><h3>Known limitations</h3><p>${l.limitations}</p></section><section class="detail-block"><h3>Concept: ${l.concept}</h3><p>${l.conceptReason} ${l.risks} Capital: to be assessed.</p></section><section class="detail-block"><h3>Example offer</h3><p>${l.term} Excluded uses: ${l.excluded}</p></section><section class="detail-block"><h3>What happens next</h3><p>The proposed process would involve a follow-up, identity verification and an NDA before sharing further details.</p></section></div><p class="detail-notice">This is a concept preview. A review covers only the checks stated and would not guarantee investment outcomes.</p><a href="#partners" class="button primary detail-partner">Discuss the concept <span>↗</span></a><p class="disabled-note">Requests for property details are not active in this prototype.</p></div>`;
-  dialog.showModal();
-});
-dialog.addEventListener('click',e=>{if(e.target.closest('.close-dialog')||e.target.closest('.detail-partner')) dialog.close()});
-dialog.addEventListener('close',()=>{if(lastTrigger?.isConnected)lastTrigger.focus()});
-render();
+
+if (showcase) {
+  const code = new URLSearchParams(window.location.search).get('id');
+  const l = listings.find(item=>item.code===code);
+  if (!l) {
+    showcase.innerHTML = '<div class="showcase-missing"><span class="section-number">LISTING NOT FOUND</span><h1>Let’s find another possibility.</h1><p>This example is unavailable or the link is incomplete.</p><a class="button primary" href="listings.html">Browse example lots ↗</a></div>';
+  } else {
+    document.title = `${l.title} — Million`;
+    showcase.innerHTML = `<a class="breadcrumb" href="listings.html">← All example lots</a><div class="showcase-heading"><div><div class="showcase-meta"><span>${l.code} &nbsp; / &nbsp; ${l.town.toUpperCase()}${l.island ? `, ${l.island.toUpperCase()}` : ""}, ${l.province.toUpperCase()}</span>${badge}</div><h1>${l.title}</h1><p>${l.description}</p></div><div class="showcase-size"><span>APPROXIMATE SIZE</span><strong>${l.size}</strong></div></div>
+      <div class="showcase-image" style="background-image:url('${l.photo}'),url('${l.art}.svg')" role="img" aria-label="Example property image; listing location and details are fictional"><span class="card-tag">FICTIONAL EXAMPLE · SAMPLE IMAGE</span></div>
+      <div class="showcase-layout"><div class="showcase-main"><div class="showcase-notice"><strong>Verified badge shown for demonstration</strong><p>This is a made-up lot. Its features, review date and checks are fictional; no real verification has been performed.</p></div>
+      <section class="showcase-section"><span class="section-number">THE OPPORTUNITY</span><h2>A place with <em>possibility.</em></h2><p>${l.description} The concept below illustrates how a listing could communicate its potential and limitations.</p><div class="card-facts">${l.facts.map(f=>`<span>${f}</span>`).join('')}</div></section>
+      <section class="showcase-section"><span class="section-number">LOT FEATURES</span><h2>Getting to know <em>the land.</em></h2><dl class="feature-list"><div><dt>Terrain</dt><dd>${l.terrain}</dd></div><div><dt>Road access</dt><dd>${l.road}</dd></div><div><dt>Water</dt><dd>${l.water}</dd></div><div><dt>Power</dt><dd>${l.power}</dd></div><div><dt>Flood exposure</dt><dd>${l.flood}</dd></div></dl></section>
+      <section class="showcase-section"><span class="section-number">A POSSIBLE DIRECTION</span><h2>${l.concept} <em>potential.</em></h2><p>${l.conceptReason}</p><p><strong>Things to consider:</strong> ${l.risks}</p><p><strong>Capital:</strong> To be assessed.</p></section>
+      <section class="showcase-section"><span class="section-number">A CLEARER PICTURE</span><h2>Limitations & <em>next steps.</em></h2><p>${l.limitations}</p><p>Verification would cover only the checks actually stated and would not guarantee investment results.</p></section></div>
+      <aside class="showcase-aside"><div class="aside-card"><span class="section-number">EXAMPLE OFFER</span><h3>${l.offer}</h3><p>${l.term}</p><p><strong>Excluded uses</strong><br>${l.excluded}</p><hr><span class="section-number">ILLUSTRATIVE REVIEW</span><p>Example review date: ${formatDate(l.reviewed)}.</p><p>No identity, ownership, legal or site checks were actually performed for this fictional lot.</p><a class="button primary" href="index.html#partners">Discuss the concept <span>↗</span></a><small>Requests for actual property details are not active in this preview.</small></div></aside></div>`;
+  }
+}
