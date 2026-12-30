@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#14B8A6">
+  <title>Admin | Million</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/sdfjkl/admin.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script defer src="/supabase-config.js"></script>
+  <script defer src="/listing-workflow.js"></script>
+  <script defer src="/lot-media.js"></script>
+  <script defer src="/sdfjkl/admin.js"></script>
+</head>
+<body class="admin-body">
+  <header class="admin-header">
+    <a class="brand" href="/index.html" aria-label="Million home"><span class="brand-mark">m<span>.</span></span><span>million<span class="brand-period">.</span><small>LAND &amp; POSSIBILITY</small></span></a>
+    <span class="admin-header-label">INTERNAL WORKSPACE</span>
+    <button class="admin-signout" id="admin-signout" type="button" hidden>Sign out</button>
+  </header>
+  <main class="admin-shell">
+    <p id="admin-status" class="admin-status" role="status" aria-live="polite">Checking your session…</p>
+    <section id="admin-login" class="admin-login" hidden>
+      <span class="section-number">MILLION / INTERNAL ACCESS</span>
+      <h1>Welcome <em>back.</em></h1>
+      <p>Sign in with an account that has been granted admin access.</p>
+      <form id="admin-login-form">
+        <label class="field">Email<input name="email" type="email" autocomplete="username" required></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="button primary" type="submit">Sign in <span>→</span></button>
+      </form>
+    </section>
+    <section id="admin-dashboard" hidden>
+      <div class="admin-heading">
+        <div><span class="section-number">MILLION / OPERATIONS</span><h1>Admin <em>dashboard.</em></h1><p>Manage the journey from registration to publication.</p></div>
+        <div class="admin-identity"><span>SIGNED IN AS</span><strong id="admin-email"></strong></div>
+      </div>
+      <div class="admin-grid">
+        <article class="admin-card admin-card-main"><span class="section-number">LISTING REVIEW</span><h2>Lot registrations</h2><p>Review private registrations as soon as they are submitted, including those that have not started verification.</p><div class="admin-empty"><p id="registration-status" role="status" aria-live="polite">Loading registrations...</p><div id="registration-list" class="admin-registration-list"></div></div></article>
+        <article class="admin-card"><span class="section-number">OWNER ACCOUNTS</span><h2>Account management</h2><p>Owner account management will be available here once the admin workflow is connected.</p><span class="admin-coming">COMING SOON</span></article>
+        <article class="admin-card"><span class="section-number">LISTING ACTIVITY</span><h2>Owner publishing</h2><p>After you mark a listing ready, its owner can review the public version and choose to publish it.</p><span class="admin-coming">OWNER CONTROLLED</span></article>
+      </div>
+      <p class="admin-note">Development workspace · Use sample information while the backend is being built.</p>
+    </section>
+    <noscript>JavaScript is required to sign in to the admin dashboard.</noscript>
+  </main>
+</body>
+</html>

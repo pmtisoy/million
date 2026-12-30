@@ -1,25 +1,35 @@
-# Million — frontend concept preview
+# Million — development preview
 
-A dependency-free, mobile-friendly pitch prototype for a land partnership service. Open `index.html` in a browser, or run a static server in this folder:
+Run a local static server from this folder:
 
 ```sh
-python -m http.server 8000
+python -m http.server 4173 --bind 127.0.0.1
 ```
 
-Then visit http://localhost:8000. On a phone on the same Wi-Fi, use the computer's LAN IP instead of `localhost` and allow the server through the firewall if needed.
+Open http://127.0.0.1:4173. The owner account pages are connected to the separate `million-development` Supabase project. The browser configuration contains only a publishable key; never add service-role or secret keys to the frontend or Git.
 
-The five sample lots, their locations, features, verification badges, checks, and review dates are **fictional**. No actual checks have been performed. Browse the listings with geographic and other filters; each example opens its own showcase page. Filters, sorting, listing details, and the process walkthrough work locally. The contact button opens an email draft without a recipient; add an agreed contact address in `index.html` before pitching. No data is collected or sent by this prototype.
+## Owner account testing
 
-This is a frontend concept, not the production Next.js/TypeScript/Tailwind/Supabase application described in the specifications. It does not implement accounts, owner submissions, reviews, approval, publishing, lead collection, storage, or access control. Before handling real data, implement those systems and verify privacy, owner consent, access controls, publishing rules, and legal review. Do not insert private owner or property details into this static site.
+Choose **Owner sign in** and create an account with a test email and password. Email confirmation is disabled for new registrations in the development project, so new users can proceed directly to their profile. Usernames are reserved when the profile is saved. This development environment is not ready for real personal information.
 
-## Owner intake preview
+The development project's email confirmation setting applies to every email registration in that project. Email addresses are not verified, and confirmation should be enabled before production. Previously registered unconfirmed accounts may still need separate attention. Signed-in owners can register a lot and see it on their account page. The registration and consent are saved privately for admin review before verification. Use sample information only; document verification processing is not implemented yet.
 
-Use **List your land** to open `create-listing.html`. Complete the form with sample details and continue to `get-verified.html` to preview the document checklist. The form does not transmit or save inputs, upload files, record consent, create a listing, or perform verification. A complete privacy notice and a secure backend are needed before accepting real submissions.
+## Database
 
-## Suggested next steps
+The development database contains an `owner_profiles` table protected by row-level security. `backend/owner_profiles.sql` documents the schema currently applied to development (migration `20261230092142`). It is a reference, not an automatically deployable migration. Before deployment to another environment, create and verify a migration using the Supabase CLI and check the GitHub integration's production deployment settings. Production remains untouched by these backend changes.
 
-1. Validate the concept and name with owners and partners.
-2. Migrate the approved design to Next.js, TypeScript, and Tailwind.
-3. Build the private owner submission and admin review workflow with Supabase.
-4. Publish only reviewed listings after owner approval, through a separate public data model.
-5. Test access controls, image metadata removal, unpublishing, and public data exposure before using real records.
+## Admin workspace
+
+Open `http://127.0.0.1:4173/sdfjkl` directly to sign in. The route is intentionally unlisted, but knowing it does not grant access. Admins need a Supabase account and an entry in the protected `admin_memberships` table; ordinary accounts cannot grant themselves access. Admin and owner sessions are kept separate. Admins can inspect registrations immediately, prepare the public version, and request information. Separate moderator accounts and assignments are not implemented; admins currently perform that work.
+
+Owners can respond to a request for information, send their registration for review, inspect the approved public preview, and choose whether to publish. For development testing, publishing is permitted without document verification; no Verified or related badges are issued. Unpublishing requires another review before the lot can be published again. Public listings are stored separately with only the selected fields; contact details, map pins and disputes are excluded from selectable fields. Moderators should avoid including private details in the manually written title or description.
+
+After registration, owners can upload photos and documents together from the lot card. JPG, PNG, WebP and PDF files up to 10 MB are supported, with a maximum of 100 files per lot. The private `lot-private` storage bucket keeps originals accessible only to the owner and admins. Admins tag files as Documents, Scenic views, or Others; only images tagged Scenic views or Others can be selected for the public preview. Saving a changed photo selection resets any previous approval. The owner sees the selected photos before publishing. Photos can contain embedded location or other metadata; metadata is not removed. File deletion and malware scanning are not yet implemented.
+
+Only selected photos on a published listing are served through the development `public-lot-photo` Edge Function. Unpublishing removes their public references, although copies already downloaded cannot be recalled. The function source is `backend/functions/public-lot-photo/index.ts`. Private documents are never made public by this workflow.
+
+`backend/admin_memberships.sql`, `backend/lot_registrations.sql`, `backend/listing_workflow.sql`, `backend/lot_media.sql`, and `backend/lot_media_validation.sql` document the development schema; create and review CLI migrations before applying them elsewhere. Provision admin memberships only through a trusted administrative channel.
+
+The intended workflow is registration (including verification), moderator review, then publication by the owner after approval. Public listing fields must be kept separate from private owner submissions and documents. Test authorization before storing real data.
+
+Moderators may select one approved public photo as the cover. The owner sees the cover in the publication preview; it appears on Explore Lots after publication. Explore filters use published details where available, and clearly labeled example values where data has not been published. Existing listings with no selected cover use their first public photo, or a placeholder. Apply `backend/lot_cover_photo.sql` after the media schema in a new environment.
