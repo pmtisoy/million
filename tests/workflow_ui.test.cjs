@@ -22,6 +22,7 @@ function setupWindow(elements, client, extra = {}) {
   const document = { querySelector: selector => elements[selector] || null, createElement: tag => new Element(tag), title: '' };
   const context = { window, document, console, URL, URLSearchParams, encodeURIComponent, setTimeout, ...extra };
   vm.runInNewContext(read('listing-workflow.js'), context);
+  vm.runInNewContext(read('verification-checklist.js'), context);
   return { window, document, context };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -44,7 +45,7 @@ test('owner sees moderator feedback and the publish action uses the preview revi
       if (name === 'owner_profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: {}, error: null }) }) }) };
       throw new Error(name);
     },
-    rpc: async (name, args) => { calls.push({ name, args }); return { error: null }; }
+    rpc: async (name, args) => { if (name === 'list_lot_admins') return { data: [], error: null }; calls.push({ name, args }); return { error: null }; }
   };
   const { context } = setupWindow(elements, client);
   vm.runInNewContext(read('owner-account.js'), context);
@@ -124,10 +125,10 @@ test('admin submits selected public fields and feedback to the review function',
       if (name === 'admin_memberships') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { user_id: 'admin-1' }, error: null }) }) }) };
       if (name === 'lot_registrations') return { select: () => ({ order: async () => ({ data: [lot], error: null }) }) };
       if (name === 'lot_reviews') return { select: async () => ({ data: [], error: null }) };
-      if (name === 'lot_files' || name === 'lot_review_media') return { select: async () => ({ data: [], error: null }) };
+      if (name === 'lot_files' || name === 'lot_review_media' || name === 'verification_documents') return { select: async () => ({ data: [], error: null }) };
       throw new Error(name);
     },
-    rpc: async (name, args) => { calls.push({ name, args }); return { error: null }; }
+    rpc: async (name, args) => { if (name === 'list_lot_admins') return { data: [], error: null }; calls.push({ name, args }); return { error: null }; }
   };
   const { context } = setupWindow(elements, client);
   vm.runInNewContext(read('sdfjkl/admin.js'), context);
@@ -161,11 +162,11 @@ test('admin must save photo categories before approving a listing', async () => 
     from(name) {
       if (name === 'admin_memberships') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { user_id: 'admin-1' }, error: null }) }) }) };
       if (name === 'lot_registrations') return { select: () => ({ order: async () => ({ data: [lot], error: null }) }) };
-      if (name === 'lot_reviews' || name === 'lot_review_media') return { select: async () => ({ data: [], error: null }) };
+      if (name === 'lot_reviews' || name === 'lot_review_media' || name === 'verification_documents') return { select: async () => ({ data: [], error: null }) };
       if (name === 'lot_files') return { select: async () => ({ data: files, error: null }) };
       throw new Error(name);
     },
-    rpc: async (name, args) => { calls.push({ name, args }); return { error: null }; }
+    rpc: async (name, args) => { if (name === 'list_lot_admins') return { data: [], error: null }; calls.push({ name, args }); return { error: null }; }
   };
   const { window, context } = setupWindow(elements, client);
   window.MillionMedia.objectUrl = async () => 'blob:test';
@@ -245,7 +246,7 @@ test('owner dashboard clears private information when the session signs out in a
     auth: { getUser: async () => ({ data: { user: { id: 'owner-1', email: 'test@example.invalid', user_metadata: {} } }, error: null }), onAuthStateChange(fn) { listener = fn; } },
     from(name) {
       if (name === 'lot_registrations') return { select: () => ({ eq: () => ({ order: async () => ({ data: [lot], error: null }) }) }) };
-      if (name === 'lot_reviews' || name === 'lot_review_media') return { select: async () => ({ data: [], error: null }) };
+      if (name === 'lot_reviews' || name === 'lot_review_media' || name === 'verification_documents') return { select: async () => ({ data: [], error: null }) };
       if (name === 'lot_files') return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
       if (name === 'owner_profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: {}, error: null }) }) }) };
       throw new Error(name);
@@ -259,4 +260,40 @@ test('owner dashboard clears private information when the session signs out in a
   assert.equal(elements['#profile-form'].hidden, true);
   assert.equal(elements['#owner-lots-list'].children.length, 0);
   assert.equal(elements['#profile-email'].textContent, '');
+});
+
+test('admin can filter public and assigned listings and approve a specific verification revision', async () => {
+  const ids=['admin-status','admin-login','admin-login-form','admin-dashboard','admin-signout','admin-email','registration-status','registration-list','admin-filter-stage','admin-filter-verification','admin-filter-classification','admin-filter-assignment'];
+  const elements=Object.fromEntries(ids.map(id=>['#'+id,new Element()]));
+  elements['#admin-login-form'].elements={password:new Element('input')};
+  const base={town:'Town',barangay:'Village',area_sqm:500,full_name:'Owner',mobile:'0900',relationship:'owner',claim_type:'title',use_occupants:'None',road:'Yes',water:'Available',power:'Available',offers:['sale'],consent_given_at:'2026-01-01',created_at:'2026-01-01'};
+  const lots=[{...base,id:'lot-1',stage:'public',verification_status:'pending',verification_revision:12,assigned_admin_id:'admin-1'}, {...base,id:'lot-2',stage:'pending_review',verification_status:'verified',land_classification:'agricultural',assigned_admin_id:null,verification_revision:20}];
+  const calls=[];
+  const client={auth:{getUser:async()=>({data:{user:{id:'admin-1',email:'admin@example.invalid'}},error:null})},from(name){
+    if(name==='admin_memberships') return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{user_id:'admin-1'},error:null})})})};
+    if(name==='lot_registrations') return {select:()=>({order:async()=>({data:lots,error:null})})};
+    if(['lot_reviews','lot_review_media','lot_files','verification_documents'].includes(name)) return {select:async()=>({data:[],error:null})};
+    throw Error(name);
+  },rpc:async(name,args)=>{if(name==='list_lot_admins')return {data:[{user_id:'admin-1',email:'admin@example.invalid'}],error:null}; calls.push({name,args});return {error:null};}};
+  const {context}=setupWindow(elements,client); vm.runInNewContext(read('sdfjkl/admin.js'),context); await tick();await tick();
+  const cards=elements['#registration-list'].children; assert.equal(cards.length,2);
+  const stage=elements['#admin-filter-stage']; stage.value='public'; stage.onchange(); assert.equal(cards[0].hidden,false);assert.equal(cards[1].hidden,true);
+  const assigned=elements['#admin-filter-assignment']; assigned.value='mine';assigned.onchange(); assert.equal(cards[0].hidden,false);
+  const status=elements['#admin-filter-verification']; status.value='verified';status.onchange();assert.equal(cards[0].hidden,true);
+  status.value='';status.onchange();
+  const button=all(cards[0]).find(item=>item.textContent==='Approve verification'); assert.equal(button.disabled,false);
+  await button.listeners.click(); assert.equal(calls[0].name,'review_verification');assert.equal(calls[0].args.p_action,'approve');assert.equal(calls[0].args.p_revision,12);
+});
+
+test('verified badges appear only on listings with real verification', async () => {
+  const grid=new Element(),status=new Element(),empty=new Element();
+  const data=[{listing_id:'one',title:'Verified lot',is_verified:true,land_classification:'agricultural',fields:{offers:['sale']}},{listing_id:'two',title:'Unverified lot',is_verified:false,land_classification:'commercial',fields:{offers:['sale']}}];
+  const client={from:name=>name==='public_listing_media'?{select:async()=>({data:[],error:null})}:{select:()=>({order:async()=>({data,error:null})})}};
+  const {context}=setupWindow({'#public-grid':grid,'#public-status':status,'#public-empty':empty},client);
+  vm.runInNewContext(read('public-listings.js'),context);await tick();
+  const first=all(grid.children[0]), second=all(grid.children[1]);
+  assert.ok(first.some(item=>item.textContent.includes('Verified') && item.tagName==='button'));
+  assert.ok(first.some(item=>item.textContent.includes('Agricultural') && item.tagName==='button'));
+  assert.ok(first.some(item=>item.textContent.includes('For sale') && item.tagName==='button'));
+  assert.ok(!second.some(item=>item.tagName==='button' && item.textContent.includes('Verified')));
 });

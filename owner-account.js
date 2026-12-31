@@ -79,7 +79,7 @@
       if (!section || !status || !list) return;
       section.hidden = false;
       const [lots, reviews, files, selections] = await Promise.all([
-        client.from('lot_registrations').select('id,town,barangay,area_sqm,use_occupants,road,water,power,offers,stage,verification_status,created_at').eq('owner_id', user.id).order('created_at', { ascending: false }),
+        client.from('lot_registrations').select('id,town,barangay,area_sqm,use_occupants,road,water,power,offers,stage,verification_status,verification_note,created_at').eq('owner_id', user.id).order('created_at', { ascending: false }),
         client.from('lot_reviews').select('listing_id,review_status,feedback,owner_reply,public_title,public_description,selected_fields,revision'),
         client.from('lot_files').select('id,listing_id,object_path,original_name,content_type,size_bytes,category').eq('owner_id', user.id),
         client.from('lot_review_media').select('listing_id,file_id,is_cover')
@@ -97,7 +97,9 @@
         card.append(el('h3', `${lot.barangay}, ${lot.town}`), el('p', `Approx. ${format('area_sqm', lot.area_sqm)}`));
         const stage = lot.stage === 'public' ? 'Public' : lot.stage === 'pending_review' ? 'Pending moderator review' : 'Registration';
         const detail = review?.review_status === 'ready' && lot.stage === 'pending_review' ? 'Ready for you to publish' : review?.review_status === 'needs_info' ? 'Information requested' : '';
-        card.append(el('p', [stage, detail, 'Verification not started'].filter(Boolean).join(' · '), 'owner-lot-status'));
+        const verificationLabels = { not_started: 'Verification not started', in_progress: 'Verification in progress', pending: 'Verification ready for review', needs_info: 'Verification information requested', verified: 'Verified' };
+        card.append(el('p', [stage, detail, verificationLabels[lot.verification_status] || 'Verification not started'].filter(Boolean).join(' · '), 'owner-lot-status'));
+        if (lot.verification_note) { const note = el('div', undefined, 'workflow-note'); note.append(el('strong', 'Verification note'), el('p', lot.verification_note)); card.append(note); }
         const lotFiles = files.data.filter(file => file.listing_id === lot.id);
         const media = el('div', undefined, 'lot-media');
         media.append(el('strong', 'Photos and documents'));

@@ -11,6 +11,7 @@
   let sessionRevision = 0;
   let listRevision = 0;
   let mediaUrls = [];
+  let currentAdminId;
   function clearMediaUrls() { mediaUrls.forEach(url => URL.revokeObjectURL(url)); mediaUrls = []; }
   window.addEventListener('pagehide', clearMediaUrls);
 
@@ -46,20 +47,39 @@
     registrationStatus.textContent = 'Loading registrations...';
     clearMediaUrls();
     registrationList.replaceChildren();
-    const [registrations, reviews, files, selections] = await Promise.all([
+    const [registrations, reviews, files, selections, documents, admins] = await Promise.all([
       client.from('lot_registrations')
-        .select('id,full_name,mobile,relationship,town,barangay,area_sqm,claim_type,use_occupants,road,water,power,offers,map_pin,known_issues,consent_given_at,stage,verification_status,created_at')
+        .select('id,full_name,mobile,relationship,town,barangay,area_sqm,claim_type,use_occupants,road,water,power,offers,map_pin,known_issues,consent_given_at,stage,verification_status,verification_note,verification_revision,land_classification,assigned_admin_id,created_at')
         .order('created_at', { ascending: false }),
       client.from('lot_reviews').select('listing_id,review_status,feedback,owner_reply,public_title,public_description,selected_fields,revision'),
       client.from('lot_files').select('id,listing_id,object_path,original_name,content_type,size_bytes,category'),
-      client.from('lot_review_media').select('listing_id,file_id,is_cover')
+      client.from('lot_review_media').select('listing_id,file_id,is_cover'),
+      client.from('verification_documents').select('listing_id,kind,object_path,original_name'),
+      client.rpc('list_lot_admins')
     ]);
     if (revision !== sessionRevision || currentList !== listRevision) return;
-    if (registrations.error || reviews.error || files.error || selections.error) throw registrations.error || reviews.error || files.error || selections.error;
+    if (registrations.error || reviews.error || files.error || selections.error || documents.error || admins.error) throw registrations.error || reviews.error || files.error || selections.error || documents.error || admins.error;
     const data = registrations.data;
     const byId = new Map(reviews.data.map(review => [review.listing_id, review]));
     const { element: el, fields: publicFields, format } = window.MillionWorkflow;
-    registrationStatus.textContent = data.length ? `${data.length} private ${data.length === 1 ? 'registration' : 'registrations'}` : 'No registrations have been submitted yet.';
+    const filteredCards = [];
+    const filters = {
+      stage: document.querySelector('#admin-filter-stage'), verification: document.querySelector('#admin-filter-verification'),
+      classification: document.querySelector('#admin-filter-classification'), assignment: document.querySelector('#admin-filter-assignment')
+    };
+    function applyFilters() {
+      let count = 0;
+      for (const { lot, details } of filteredCards) {
+        const stageMatch = !filters.stage?.value || (filters.stage.value === 'public' ? lot.stage === 'public' : lot.stage !== 'public');
+        const verificationMatch = !filters.verification?.value || (filters.verification.value === 'unverified' ? lot.verification_status !== 'verified' : lot.verification_status === filters.verification.value);
+        const classificationMatch = !filters.classification?.value || (filters.classification.value === 'unclassified' ? !lot.land_classification : lot.land_classification === filters.classification.value);
+        const assignmentMatch = !filters.assignment?.value || (filters.assignment.value === 'mine' ? lot.assigned_admin_id === currentAdminId : !lot.assigned_admin_id);
+        details.hidden = !(stageMatch && verificationMatch && classificationMatch && assignmentMatch);
+        if (!details.hidden) count += 1;
+      }
+      registrationStatus.textContent = data.length ? `${count} of ${data.length} listings` : 'No registrations have been submitted yet.';
+    }
+    for (const filter of Object.values(filters)) if (filter) filter.onchange = applyFilters;
     for (const lot of data) {
       const details = document.createElement('details');
       details.className = 'admin-registration';
@@ -86,6 +106,68 @@
         list.append(term, description);
       }
       details.append(summary, list);
+      const assignment = el('section', undefined, 'admin-verification-panel');
+      assignment.append(el('h3', 'Case assignment'));
+      const assignLabel = el('label', 'Assigned admin', 'field');
+      const assignee = document.createElement('select');
+      const unassigned = el('option', 'Unassigned'); unassigned.value = ''; assignee.append(unassigned);
+      for (const admin of admins.data || []) { const option = el('option', admin.email || admin.user_id); option.value = admin.user_id; assignee.append(option); }
+      assignee.value = lot.assigned_admin_id || ''; assignLabel.append(assignee);
+      const assignButton = el('button', 'Save assignment', 'button outline'); assignButton.type = 'button';
+      const assignMessage = el('p', '', 'workflow-message'); assignMessage.setAttribute('role', 'status');
+      assignButton.addEventListener('click', async () => {
+        assignButton.disabled = true;
+        try { const { error } = await client.rpc('assign_lot_admin', { p_listing_id: lot.id, p_admin_id: assignee.value || null }); if (error) throw error; lot.assigned_admin_id = assignee.value || null; assignMessage.textContent = 'Assignment saved.'; applyFilters(); }
+        catch (error) { assignMessage.textContent = error.message || 'Could not save the assignment.'; }
+        finally { assignButton.disabled = false; }
+      });
+      assignment.append(assignLabel, assignButton, assignMessage); details.append(assignment);
+      const verificationPanel = el('section', undefined, 'admin-verification-panel');
+      verificationPanel.append(el('h3', 'Verification documents'), el('p', `Status: ${lot.verification_status || 'not_started'}${lot.verification_note ? ` · ${lot.verification_note}` : ''}`));
+      const verificationFiles = documents.data.filter(file => file.listing_id === lot.id);
+      for (const [kind, label] of window.MillionVerification) {
+        const row = el('div', undefined, 'admin-verification-row');
+        const file = verificationFiles.find(item => item.kind === kind);
+        row.append(el('span', `${label}${kind === 'title' && lot.claim_type !== 'title' ? ' (optional)' : ''}: ${file ? file.original_name : 'Not uploaded'}`));
+        if (file) {
+          const download = el('button', 'Download', 'text-link'); download.type = 'button';
+          download.addEventListener('click', async () => {
+            download.disabled = true;
+            try { const { data, error } = await client.storage.from('verification-private').download(file.object_path); if (error || !data) throw error || new Error('Unavailable');
+              const url = URL.createObjectURL(data); const link = document.createElement('a'); link.href = url; link.download = file.original_name; link.click(); setTimeout(() => URL.revokeObjectURL(url),60000);
+            } catch { download.textContent = 'Download unavailable'; } finally { download.disabled = false; }
+          }); row.append(download);
+        }
+        verificationPanel.append(row);
+      }
+      const classificationLabel = el('label', 'Land classification', 'field');
+      const classification = document.createElement('select');
+      for (const [value,label] of [['','Not classified'],['agricultural','Agricultural'],['commercial','Commercial']]) { const option=el('option',label); option.value=value; classification.append(option); }
+      classification.value = lot.land_classification || ''; classificationLabel.append(classification);
+      const verificationNoteLabel = el('label', 'Verification note to owner', 'field');
+      const verificationNote = document.createElement('textarea'); verificationNote.rows=2; verificationNote.maxLength=4000; verificationNote.value=lot.verification_note || ''; verificationNoteLabel.append(verificationNote);
+      const verificationMessage=el('p','','workflow-message'); verificationMessage.setAttribute('role','status');
+      const verificationActions=el('div',undefined,'workflow-actions');
+      const actions = lot.verification_status === 'verified' ? [['revoke','Revoke verification']] : [['approve','Approve verification'],['needs_info','Request verification information']];
+      for (const [action,label] of actions) {
+        const button=el('button',label,action==='approve'?'button primary':'button outline'); button.type='button';
+        button.disabled=action==='approve' && lot.verification_status !== 'pending';
+        button.addEventListener('click',async () => {
+          button.disabled=true; verificationMessage.textContent='Saving verification review...';
+          try { const { error } = await client.rpc('review_verification',{p_listing_id:lot.id,p_action:action,p_note:verificationNote.value.trim(),p_classification:classification.value||null,p_revision:lot.verification_revision});
+            if (error) throw error; await loadRegistrations();
+          } catch (error) { verificationMessage.textContent=error.message || 'Could not save verification review.'; button.disabled=false; }
+        }); verificationActions.append(button);
+      }
+      const saveClassification=el('button','Save classification','button outline'); saveClassification.type='button';
+      saveClassification.addEventListener('click',async () => {
+        saveClassification.disabled=true; verificationMessage.textContent='Saving classification...';
+        try { const { error }=await client.rpc('classify_lot',{p_listing_id:lot.id,p_classification:classification.value||null,p_revision:lot.verification_revision});
+          if (error) throw error; await loadRegistrations();
+        } catch (error) { verificationMessage.textContent=error.message || 'Could not save classification.'; saveClassification.disabled=false; }
+      });
+      verificationPanel.append(classificationLabel,saveClassification,verificationNoteLabel,verificationActions,verificationMessage);
+      details.append(verificationPanel);
       let mediaDirty = false;
       const lotFiles = files.data.filter(file => file.listing_id === lot.id);
       const lotSelections = selections.data.filter(item => item.listing_id === lot.id);
@@ -229,8 +311,9 @@
         if (lot.stage !== 'pending_review') editor.append(el('small', 'The owner must send this lot for review before it can be marked ready.'));
         details.append(editor);
       }
-      registrationList.append(details);
+      registrationList.append(details); filteredCards.push({ lot, details });
     }
+    applyFilters();
   }
 
   async function verifyAccess() {
@@ -249,6 +332,7 @@
       message('This account does not have admin access.', true);
       return;
     }
+    currentAdminId = user.id;
     email.textContent = user.email || '';
     login.hidden = true;
     dashboard.hidden = false;

@@ -35,6 +35,29 @@
     link.append(el('span', listing.listing_id.slice(0, 8).toUpperCase(), 'card-index'));
     return link;
   }
+  let badgeSequence = 0;
+  function badge(label, explanation, css) {
+    const wrapper = el('span', undefined, 'verification-info');
+    const button = el('button', label + ' ⓘ', `badge-trigger ${css}`); button.type = 'button';
+    button.setAttribute('aria-expanded','false');
+    const tooltip = el('span', explanation, 'verification-tooltip'); tooltip.setAttribute('role','tooltip');
+    tooltip.id = `badge-info-${++badgeSequence}`; button.setAttribute('aria-describedby', tooltip.id);
+    let open = false;
+    button.addEventListener('click', () => { open = !open; button.setAttribute('aria-expanded',String(open)); });
+    wrapper.append(button, tooltip); return wrapper;
+  }
+  function renderBadges(listing, container) {
+    if (!listing.is_verified) return;
+    const group = el('span', undefined, 'badge-group');
+    group.append(badge('✓ Verified', 'An admin reviewed the submitted checklist documents. This does not guarantee ownership, title, permitted use, or investment outcomes.', 'verified-badge'));
+    if (listing.land_classification === 'agricultural' || listing.land_classification === 'commercial') {
+      group.append(badge(titleCase(listing.land_classification), 'Classification recorded during admin review. Confirm allowed uses with the relevant authorities.', 'agreement-badge'));
+    }
+    if (Array.isArray(listing.fields?.offers) && listing.fields.offers.includes('sale')) {
+      group.append(badge('For sale', 'The owner is open to sale, subject to agreement and due diligence.', 'agreement-badge'));
+    }
+    container.append(group);
+  }
   function selectedDetails(listing, container) {
     for (const [key, label] of fields) {
       if (!has(listing.fields, key)) continue;
@@ -49,7 +72,7 @@
   }
   async function loadGrid() {
     const [listings, media] = await Promise.all([
-      client.from('public_listings').select('listing_id,title,description,fields,published_at').order('published_at', { ascending: false }),
+      client.from('public_listings').select('listing_id,title,description,fields,published_at,is_verified,land_classification').order('published_at', { ascending: false }),
       client.from('public_listing_media').select('listing_id,file_id,is_cover')
     ]);
     if (listings.error || media.error) throw listings.error || media.error;
@@ -88,7 +111,7 @@
         const meta = el('div', undefined, 'card-meta');
         meta.append(el('span', `${display.town ? display.town.toUpperCase() + ' · ' : ''}${example.province.toUpperCase()} (EXAMPLE)`),
           el('span', `${display.area.toLocaleString()} m²${display.areaExample ? ' · example' : ''}`));
-        const badgeRow = el('div', undefined, 'badge-row'); badgeRow.append(el('span', 'Verification not displayed'));
+        const badgeRow = el('div', undefined, 'badge-row'); if (listing.is_verified) renderBadges(listing, badgeRow); else badgeRow.append(el('span', 'Not verified'));
         body.append(meta, badgeRow, el('h2', listing.title, 'card-title'));
         body.append(el('p', listing.description || 'Example description: A place to explore new possibilities.', 'card-description'));
         const facts = el('div', undefined, 'card-facts');
@@ -111,7 +134,7 @@
   async function loadShowcase() {
     const id = new URLSearchParams(location.search).get('id');
     if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) { status.textContent = 'This listing is unavailable.'; return; }
-    const { data, error } = await client.from('public_listings').select('listing_id,title,description,fields,published_at').eq('listing_id', id).maybeSingle();
+    const { data, error } = await client.from('public_listings').select('listing_id,title,description,fields,published_at,is_verified,land_classification').eq('listing_id', id).maybeSingle();
     if (error) throw error;
     if (!data) { status.textContent = 'This listing is unavailable.'; return; }
     const media = await client.from('public_listing_media').select('file_id,is_cover').eq('listing_id', id);
@@ -121,6 +144,7 @@
     status.textContent = ''; document.title = `${data.title} - Million`; showcase.replaceChildren();
     const heading = el('div', undefined, 'showcase-heading'); const intro = el('div');
     const meta = el('div', undefined, 'showcase-meta'); meta.append(el('span', `${display.town || 'Location not shared'} · ${example.province} (example)`));
+    renderBadges(data, meta);
     intro.append(meta, el('h1', data.title), el('p', data.description || 'Example description: A place to explore new possibilities.'));
     const size = el('div', undefined, 'showcase-size'); size.append(el('span', 'APPROXIMATE SIZE'), el('strong', `${display.area.toLocaleString()} m²${display.areaExample ? ' · example' : ''}`));
     heading.append(intro, size); showcase.append(heading);
