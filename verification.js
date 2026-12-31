@@ -2,7 +2,7 @@
   const id = new URLSearchParams(window.location.search).get('id');
   const config = window.MILLION_SUPABASE;
   if (!id || !window.supabase || !config?.url || !config?.publishableKey) return;
-  const client = window.supabase.createClient(config.url, config.publishableKey);
+  const client = window.MillionOwnerClient || window.supabase.createClient(config.url, config.publishableKey);
   (async () => {
     const { data: { user }, error } = await client.auth.getUser();
     if (error || !user) return;

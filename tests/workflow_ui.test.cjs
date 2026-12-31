@@ -234,3 +234,29 @@ test('showcase uses published fields and cover with clearly labeled example deta
   assert.ok(images[0].src.endsWith('id=cover'));
   assert.ok(!rendered.some(item => item.textContent === 'Barangay'));
 });
+
+test('owner dashboard clears private information when the session signs out in another tab', async () => {
+  const ids = ['profile-form','profile-message','profile-login','signout','profile-email','owner-lots','owner-lots-status','owner-lots-list'];
+  const elements = Object.fromEntries(ids.map(id => ['#' + id, new Element()]));
+  elements['#profile-form'].elements = { username: new Element('input'), fullName: new Element('input'), mobile: new Element('input') };
+  const lot = { id: 'lot-1', owner_id: 'owner-1', town: 'Town', barangay: 'Private Barangay', area_sqm: 500, stage: 'registration', verification_status: 'not_started' };
+  let listener;
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: 'owner-1', email: 'test@example.invalid', user_metadata: {} } }, error: null }), onAuthStateChange(fn) { listener = fn; } },
+    from(name) {
+      if (name === 'lot_registrations') return { select: () => ({ eq: () => ({ order: async () => ({ data: [lot], error: null }) }) }) };
+      if (name === 'lot_reviews' || name === 'lot_review_media') return { select: async () => ({ data: [], error: null }) };
+      if (name === 'lot_files') return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
+      if (name === 'owner_profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: {}, error: null }) }) }) };
+      throw new Error(name);
+    }
+  };
+  const { context } = setupWindow(elements, client);
+  vm.runInNewContext(read('owner-account.js'), context); await tick(); await tick();
+  assert.equal(elements['#owner-lots-list'].children.length, 1);
+  listener('SIGNED_OUT', null);
+  assert.equal(elements['#owner-lots'].hidden, true);
+  assert.equal(elements['#profile-form'].hidden, true);
+  assert.equal(elements['#owner-lots-list'].children.length, 0);
+  assert.equal(elements['#profile-email'].textContent, '');
+});

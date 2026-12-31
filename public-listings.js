@@ -7,7 +7,7 @@
   if (!window.supabase || !window.MillionWorkflow || !config?.url || !config?.publishableKey) {
     status.textContent = 'Listings are unavailable. Please try again later.'; return;
   }
-  const client = window.supabase.createClient(config.url, config.publishableKey);
+  const client = window.MillionOwnerClient || window.supabase.createClient(config.url, config.publishableKey);
   const { element: el, fields, format } = window.MillionWorkflow;
   const example = { province: 'Cebu', concept: 'Retreat', area: 1500, offer: 'lease', photo: 'photos/lot-001.webp' };
   const has = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key) && object[key] !== null && object[key] !== '';

@@ -9,7 +9,7 @@
     status.textContent = 'The registration service is unavailable. Please check your connection and reload.';
     return;
   }
-  const client = window.supabase.createClient(config.url, config.publishableKey);
+  const client = window.MillionOwnerClient || window.supabase.createClient(config.url, config.publishableKey);
   const registrationId = crypto.randomUUID();
   const offers = [...form.querySelectorAll('input[name="offer"]')];
   const offerError = document.querySelector('#offer-error');

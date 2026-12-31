@@ -11,12 +11,16 @@
     message(authMessage || profileMessage, 'The account service is unavailable. Check your connection and try again.', true);
     return;
   }
-  const client = window.supabase.createClient(config.url, config.publishableKey);
+  const client = window.MillionOwnerClient || window.supabase.createClient(config.url, config.publishableKey);
   const signup = document.querySelector('#signup-form');
   const login = document.querySelector('#login-form');
   const profile = document.querySelector('#profile-form');
 
   if (signup && login) {
+    // An existing owner session opens the dashboard instead of showing the sign-in form again.
+    client.auth.getUser().then(({ data, error }) => {
+      if (!error && data?.user) location.assign('owner-profile.html');
+    }).catch(() => {});
     function choose(showSignup) {
       signup.hidden = !showSignup;
       login.hidden = showSignup;
@@ -62,6 +66,7 @@
     const loginLink = document.querySelector('#profile-login');
     const signout = document.querySelector('#signout');
     let currentUser;
+    let authRevision = 0;
     let previewUrls = [];
     let lotsRevision = 0;
     const uploadMessages = new Map();
@@ -242,8 +247,10 @@
       }
     }
     async function load() {
+      const currentAuthRevision = authRevision;
       try {
         const { data: { user }, error } = await client.auth.getUser();
+        if (currentAuthRevision !== authRevision) return;
         if (error || !user) {
           message(profileMessage, 'Please sign in to view your profile.');
           loginLink.hidden = false;
@@ -257,6 +264,7 @@
         });
         const result = await client.from('owner_profiles').select('username,full_name,mobile_number').eq('user_id', user.id).maybeSingle();
         if (result.error) throw result.error;
+        if (currentUser?.id !== user.id) return;
         const data = result.data || {};
         profile.elements.username.value = data.username || user.user_metadata?.username || '';
         profile.elements.fullName.value = data.full_name || '';
@@ -279,7 +287,23 @@
       } catch (error) { message(profileMessage, error.code === '23505' ? 'That username is already in use. Please choose another.' : (error.message || 'Could not save your profile.'), true); }
       finally { button.disabled = false; }
     });
-    signout.addEventListener('click', async () => { await client.auth.signOut({ scope: 'local' }); location.assign('owner-auth.html'); });
+    signout.addEventListener('click', async () => {
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) { message(profileMessage, 'Could not sign out. Please try again.', true); return; }
+      location.assign('owner-auth.html');
+    });
+    if (client.auth.onAuthStateChange) client.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_OUT') return;
+      currentUser = undefined; authRevision += 1; lotsRevision += 1;
+      previewUrls.forEach(url => URL.revokeObjectURL(url)); previewUrls = [];
+      profile.hidden = true; signout.hidden = true; loginLink.hidden = false;
+      document.querySelector('#profile-email').textContent = '';
+      const lots = document.querySelector('#owner-lots');
+      const list = document.querySelector('#owner-lots-list');
+      if (lots) lots.hidden = true;
+      if (list) list.replaceChildren();
+      message(profileMessage, 'Please sign in to view your profile.');
+    });
     load();
   }
 })();
