@@ -297,3 +297,27 @@ test('verified badges appear only on listings with real verification', async () 
   assert.ok(first.some(item=>item.textContent.includes('For sale') && item.tagName==='button'));
   assert.ok(!second.some(item=>item.tagName==='button' && item.textContent.includes('Verified')));
 });
+
+test('owner must confirm deletion and can retry if cleanup fails', async () => {
+  const ids=['profile-form','profile-message','profile-login','signout','profile-email','owner-lots','owner-lots-status','owner-lots-list'];
+  const elements=Object.fromEntries(ids.map(id=>['#'+id,new Element()]));
+  elements['#profile-form'].elements={username:new Element('input'),fullName:new Element('input'),mobile:new Element('input')};
+  const lot={id:'lot-1',owner_id:'owner-1',town:'Town',barangay:'Village',area_sqm:500,stage:'public',verification_status:'verified'};
+  const client={auth:{getUser:async()=>({data:{user:{id:'owner-1',email:'test@example.invalid',user_metadata:{}}},error:null})},from(name){
+    if(name==='lot_registrations')return {select:()=>({eq:()=>({order:async()=>({data:[lot],error:null})})})};
+    if(name==='lot_reviews'||name==='lot_review_media')return {select:async()=>({data:[],error:null})};
+    if(name==='lot_files')return {select:()=>({eq:async()=>({data:[],error:null})})};
+    if(name==='owner_profiles')return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{},error:null})})})};
+    throw Error(name);
+  }};
+  const {window,context}=setupWindow(elements,client);let confirmResult=false,warning='',calls=0;
+  window.confirm=text=>{warning=text;return confirmResult;};
+  window.MillionLotDeletion={removeLot:async()=>{calls++;lot.deletion_started_at='now';throw new Error('Storage unavailable');}};
+  vm.runInNewContext(read('owner-account.js'),context);await tick();await tick();
+  let button=all(elements['#owner-lots-list']).find(item=>item.textContent==='Delete lot');assert.ok(button);
+  await button.listeners.click();assert.equal(calls,0);assert.match(warning,/photos and documents/);assert.match(warning,/public/);assert.match(warning,/cannot be undone/i);
+  confirmResult=true;await button.listeners.click();await tick();assert.equal(calls,1);
+  const rendered=all(elements['#owner-lots-list']);assert.ok(rendered.some(item=>item.textContent==='Retry deletion'));
+  assert.ok(rendered.some(item=>item.textContent.includes('Storage unavailable')));
+  assert.ok(!rendered.some(item=>item.textContent==='Unpublish listing'));
+});

@@ -49,7 +49,7 @@
     registrationList.replaceChildren();
     const [registrations, reviews, files, selections, documents, admins] = await Promise.all([
       client.from('lot_registrations')
-        .select('id,full_name,mobile,relationship,town,barangay,area_sqm,claim_type,use_occupants,road,water,power,offers,map_pin,known_issues,consent_given_at,stage,verification_status,verification_note,verification_revision,land_classification,assigned_admin_id,created_at')
+        .select('id,full_name,mobile,relationship,town,barangay,area_sqm,claim_type,use_occupants,road,water,power,offers,map_pin,known_issues,consent_given_at,stage,verification_status,verification_note,verification_revision,land_classification,assigned_admin_id,deletion_started_at,created_at')
         .order('created_at', { ascending: false }),
       client.from('lot_reviews').select('listing_id,review_status,feedback,owner_reply,public_title,public_description,selected_fields,revision'),
       client.from('lot_files').select('id,listing_id,object_path,original_name,content_type,size_bytes,category'),
@@ -70,7 +70,7 @@
     function applyFilters() {
       let count = 0;
       for (const { lot, details } of filteredCards) {
-        const stageMatch = !filters.stage?.value || (filters.stage.value === 'public' ? lot.stage === 'public' : lot.stage !== 'public');
+        const stageMatch = !filters.stage?.value || (filters.stage.value === 'deleting' ? !!lot.deletion_started_at : !lot.deletion_started_at && (filters.stage.value === 'public' ? lot.stage === 'public' : lot.stage !== 'public'));
         const verificationMatch = !filters.verification?.value || (filters.verification.value === 'unverified' ? lot.verification_status !== 'verified' : lot.verification_status === filters.verification.value);
         const classificationMatch = !filters.classification?.value || (filters.classification.value === 'unclassified' ? !lot.land_classification : lot.land_classification === filters.classification.value);
         const assignmentMatch = !filters.assignment?.value || (filters.assignment.value === 'mine' ? lot.assigned_admin_id === currentAdminId : !lot.assigned_admin_id);
@@ -85,7 +85,7 @@
       details.className = 'admin-registration';
       const summary = document.createElement('summary');
       const review = byId.get(lot.id);
-      const stage = lot.stage === 'public' ? 'Public' : lot.stage === 'pending_review' ? 'Pending moderator review' : 'Registration';
+      const stage = lot.deletion_started_at ? 'Deletion in progress' : lot.stage === 'public' ? 'Public' : lot.stage === 'pending_review' ? 'Pending moderator review' : 'Registration';
       const reviewLabel = review?.review_status === 'ready' ? 'Ready for owner' : review?.review_status === 'needs_info' ? 'Information requested' : 'Draft';
       summary.textContent = `${lot.barangay}, ${lot.town} — ${stage} · ${reviewLabel}`;
       const fields = [
@@ -106,6 +106,10 @@
         list.append(term, description);
       }
       details.append(summary, list);
+      if (lot.deletion_started_at) {
+        details.append(el('p', 'The owner started deleting this lot. It is hidden from public listings while file cleanup is completed.', 'workflow-message'));
+        registrationList.append(details); filteredCards.push({ lot, details }); continue;
+      }
       const assignment = el('section', undefined, 'admin-verification-panel');
       assignment.append(el('h3', 'Case assignment'));
       const assignLabel = el('label', 'Assigned admin', 'field');

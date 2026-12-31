@@ -5,6 +5,7 @@ insert into auth.users (id,aud,role,email,encrypted_password,created_at,updated_
 ('22222222-2222-4222-8222-222222222222','authenticated','authenticated','cover-admin@example.invalid','',now(),now());
 insert into public.admin_memberships(user_id) values ('22222222-2222-4222-8222-222222222222');
 set local role authenticated;
+select set_config('storage.operation','storage.object.upload',true);
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}',true);
 insert into public.lot_registrations (id,full_name,mobile,relationship,town,barangay,area_sqm,claim_type,use_occupants,road,water,power,offers,consent_accepted)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Test','09000000000','owner','Test','Test',100,'unsure','None','Yes','Not sure','Not sure',array['lease'],true);

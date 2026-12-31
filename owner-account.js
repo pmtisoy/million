@@ -70,6 +70,7 @@
     let previewUrls = [];
     let lotsRevision = 0;
     const uploadMessages = new Map();
+    const deleteMessages = new Map();
     window.addEventListener('pagehide', () => previewUrls.forEach(url => URL.revokeObjectURL(url)));
     async function loadLots(user) {
       const currentRevision = ++lotsRevision;
@@ -79,7 +80,7 @@
       if (!section || !status || !list) return;
       section.hidden = false;
       const [lots, reviews, files, selections] = await Promise.all([
-        client.from('lot_registrations').select('id,town,barangay,area_sqm,use_occupants,road,water,power,offers,stage,verification_status,verification_note,created_at').eq('owner_id', user.id).order('created_at', { ascending: false }),
+        client.from('lot_registrations').select('id,town,barangay,area_sqm,use_occupants,road,water,power,offers,stage,verification_status,verification_note,deletion_started_at,created_at').eq('owner_id', user.id).order('created_at', { ascending: false }),
         client.from('lot_reviews').select('listing_id,review_status,feedback,owner_reply,public_title,public_description,selected_fields,revision'),
         client.from('lot_files').select('id,listing_id,object_path,original_name,content_type,size_bytes,category').eq('owner_id', user.id),
         client.from('lot_review_media').select('listing_id,file_id,is_cover')
@@ -95,6 +96,31 @@
         const review = byId.get(lot.id);
         const card = el('article', undefined, 'owner-lot-card');
         card.append(el('h3', `${lot.barangay}, ${lot.town}`), el('p', `Approx. ${format('area_sqm', lot.area_sqm)}`));
+        const deletionMessage = el('p', deleteMessages.get(lot.id) || '', 'workflow-message'); deletionMessage.setAttribute('role', 'status');
+        function deleteButton() {
+          const button = el('button', lot.deletion_started_at ? 'Retry deletion' : 'Delete lot', 'button danger-outline'); button.type = 'button';
+          button.addEventListener('click', async () => {
+            const confirmed = window.confirm('Permanently delete this lot?\n\nAll listing information, uploaded photos and documents, review and verification progress, and any Verified badge will be deleted. If the listing is public, it will be removed from public view.\n\nThis cannot be undone.');
+            if (!confirmed) return;
+            if (!window.MillionLotDeletion) { deletionMessage.textContent = 'Deletion is unavailable. Please refresh and try again.'; return; }
+            button.disabled = true;
+            try {
+              await window.MillionLotDeletion.removeLot(client, user.id, lot.id, text => { deletionMessage.textContent = text; });
+              deleteMessages.delete(lot.id); await loadLots(user);
+              const status = document.querySelector('#owner-lots-status');
+              if (status) status.textContent = 'The lot and its uploaded files have been deleted.';
+            } catch (error) {
+              deleteMessages.set(lot.id, `${error.message || 'Could not delete this lot.'} If deletion started, the listing is hidden; retry to finish removing its files.`);
+              deletionMessage.textContent = deleteMessages.get(lot.id); button.disabled = false;
+              try { await loadLots(user); } catch { /* Keep the retry button available. */ }
+            }
+          });
+          return button;
+        }
+        if (lot.deletion_started_at) {
+          card.append(el('p', 'Deletion is in progress. This lot is hidden from public listings. Retry to finish removing all files.', 'owner-lot-status'), deleteButton(), deletionMessage);
+          list.append(card); continue;
+        }
         const stage = lot.stage === 'public' ? 'Public' : lot.stage === 'pending_review' ? 'Pending moderator review' : 'Registration';
         const detail = review?.review_status === 'ready' && lot.stage === 'pending_review' ? 'Ready for you to publish' : review?.review_status === 'needs_info' ? 'Information requested' : '';
         const verificationLabels = { not_started: 'Verification not started', in_progress: 'Verification in progress', pending: 'Verification ready for review', needs_info: 'Verification information requested', verified: 'Verified' };
@@ -245,7 +271,7 @@
           card.append(el('p', 'Unpublishing will require another moderator approval before publishing again.'));
         }
         const checklist = el('a', 'Verification checklist →', 'text-link'); checklist.href = `get-verified.html?id=${encodeURIComponent(lot.id)}`;
-        actions.append(checklist); card.append(actions, cardMessage); list.append(card);
+        actions.append(checklist, deleteButton()); card.append(actions, cardMessage, deletionMessage); list.append(card);
       }
     }
     async function load() {

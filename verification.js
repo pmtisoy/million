@@ -17,11 +17,17 @@
     if (current !== revision) return;
     if (error || !user) { status.textContent = 'Sign in as the lot owner to upload verification documents.'; return; }
     const [lot, documents] = await Promise.all([
-      client.from('lot_registrations').select('id,claim_type,verification_status,verification_note').eq('id', id).eq('owner_id', user.id).maybeSingle(),
+      client.from('lot_registrations').select('id,claim_type,verification_status,verification_note,deletion_started_at').eq('id', id).eq('owner_id', user.id).maybeSingle(),
       client.from('verification_documents').select('listing_id,kind,id,object_path,original_name').eq('listing_id', id)
     ]);
     if (current !== revision) return;
     if (lot.error || documents.error || !lot.data) { status.textContent = 'This lot is unavailable or you do not have access.'; return; }
+    if (lot.data.deletion_started_at) {
+      status.textContent = 'This lot is being deleted. Return to My lots to finish deletion.';
+      document.getElementById('verification-actions').replaceChildren();
+      for (const article of document.querySelectorAll('[data-verification-kind]')) { const upload = article.querySelector('.verification-upload'); if (upload) upload.remove(); }
+      return;
+    }
     document.getElementById('preview-complete').hidden = false;
     const state = lot.data.verification_status;
     const labels = { not_started: 'Not started', in_progress: 'In progress', pending: 'Ready for admin review', needs_info: 'Information requested', verified: 'Verified' };
